@@ -7,7 +7,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+
+import java.time.LocalDate;
+import java.util.Set;
 
 @Component
 public class DataLoader implements CommandLineRunner {
@@ -38,6 +42,22 @@ public class DataLoader implements CommandLineRunner {
     @Autowired
     private DiseaseContraindicationRepository diseaseContraindicationRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private DoctorRepository doctorRepository;
+
+    @Autowired
+    private PatientRepository patientRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    // Demo hesaplarının ortak şifresi (Login sayfasındaki demo butonları bunu kullanıyor).
+    // Sadece örnek veriye erişir; canlıya alırken demo modu ayarıyla birlikte ele alınacak.
+    private static final String DEMO_PASSWORD = "123456";
+
     @Override
     public void run(String... args) throws Exception {
         loadRoles();
@@ -48,6 +68,70 @@ public class DataLoader implements CommandLineRunner {
         loadDrugInteractions();
         loadHerbalInteractions();
         loadDiseaseContraindications();
+        loadDemoAccounts();
+    }
+
+    /* ---------- Demo hesapları ---------- */
+
+    // Boş bir veritabanında admin, doktor ve hasta demo hesaplarını profilleriyle birlikte oluşturur.
+    // Hesap zaten varsa (örneğin mevcut veritabanında) hiçbir şeye dokunmaz.
+    private void loadDemoAccounts() {
+        createAdminIfMissing("admin@medguard.com");
+        createDoctorIfMissing("doktor@medguard.com", "Mehmet", "Demir", "Internal Medicine", "05321234567");
+        createPatientIfMissing("hasta@medguard.com", "Ahmet", "Yılmaz",
+                LocalDate.of(1990, 5, 15), "Male", "05551234567", "Kidney Failure");
+    }
+
+    private void createAdminIfMissing(String email) {
+        if (userRepository.findByEmail(email).isPresent()) return;
+        createUser(email, "ADMIN");
+        log.info("DataLoader: Demo admin account created ({})", email);
+    }
+
+    private void createDoctorIfMissing(String email, String firstName, String lastName,
+                                       String specialization, String phone) {
+        if (userRepository.findByEmail(email).isPresent()) return;
+        User user = createUser(email, "DOCTOR");
+
+        Doctor doctor = new Doctor();
+        doctor.setFirstName(firstName);
+        doctor.setLastName(lastName);
+        doctor.setSpecialization(specialization);
+        doctor.setPhoneNumber(phone);
+        doctor.setUser(user);
+        doctorRepository.save(doctor);
+        log.info("DataLoader: Demo doctor account created ({})", email);
+    }
+
+    private void createPatientIfMissing(String email, String firstName, String lastName,
+                                        LocalDate birthDate, String gender, String phone,
+                                        String diseaseName) {
+        if (userRepository.findByEmail(email).isPresent()) return;
+        User user = createUser(email, "PATIENT");
+
+        Patient patient = new Patient();
+        patient.setFirstName(firstName);
+        patient.setLastName(lastName);
+        patient.setBirthDate(birthDate);
+        patient.setGender(gender);
+        patient.setPhoneNumber(phone);
+        patient.setUser(user);
+        Disease disease = findDisease(diseaseName);
+        if (disease != null) {
+            patient.addDisease(disease);
+        }
+        patientRepository.save(patient);
+        log.info("DataLoader: Demo patient account created ({})", email);
+    }
+
+    private User createUser(String email, String authority) {
+        Role role = roleRepository.findByAuthority(authority)
+                .orElseThrow(() -> new IllegalStateException("Role missing: " + authority));
+        User user = new User();
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode(DEMO_PASSWORD));
+        user.setRoles(Set.of(role));
+        return userRepository.save(user);
     }
 
     private void loadRoles() {
