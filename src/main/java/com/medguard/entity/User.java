@@ -1,5 +1,6 @@
 package com.medguard.entity;
 
+import com.medguard.enums.AccountStatus;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import lombok.*;
@@ -48,6 +49,12 @@ public class User implements UserDetails {
     @ToString.Exclude
     private Set<Role> roles = new HashSet<>();
 
+    // YENİ: hesabın durumu. Yeni hesaplar varsayılan olarak ACTIVE.
+    // Bu sütun eklenmeden önce oluşan hesaplarda değer boş (null) gelir; onlar da ACTIVE sayılır.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 20)
+    private AccountStatus status = AccountStatus.ACTIVE;
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return roles;
@@ -60,6 +67,7 @@ public class User implements UserDetails {
 
     @Override public boolean isAccountNonExpired() { return true; }
     @Override public boolean isAccountNonLocked() { return true; }
-    @Override public boolean isEnabled() { return true; }
+    // DEĞİŞTİ: sadece aktif hesaplar (veya durumu boş olan eski hesaplar) kullanılabilir
+    @Override public boolean isEnabled() { return status == null || status == AccountStatus.ACTIVE; }
     @Override public boolean isCredentialsNonExpired() { return true; }
 }

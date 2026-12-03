@@ -50,8 +50,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             // 5. Veritabanından kullanıcıyı çek
             UserDetails userDetails = userDetailsService.loadUserByUsername(email);
 
-            // 6. Token geçerli mi?
-            if (jwtService.isTokenValid(token, userDetails)) {
+            // 6. Hesap aktif mi ve token geçerli mi?
+            // DEĞİŞTİ: isEnabled() kontrolü eklendi. Onay bekleyen veya reddedilen hesap,
+            // elinde eski bir token olsa bile sisteme giremez.
+            if (userDetails.isEnabled() && jwtService.isTokenValid(token, userDetails)) {
 
                 // 7. Spring Security'ye "bu kullanıcı giriş yaptı" de
                 UsernamePasswordAuthenticationToken authToken =

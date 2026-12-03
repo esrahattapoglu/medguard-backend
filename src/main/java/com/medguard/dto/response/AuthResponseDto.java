@@ -8,5 +8,9 @@ public record AuthResponseDto(
         String role,
 
         @JsonProperty("access_token")
-        String accessToken
+        String accessToken,
+
+        // YENİ: hesabın durumu (ACTIVE / PENDING).
+        // PENDING ise access_token boş gelir; frontend "onay bekleniyor" mesajı gösterir.
+        String status
 ) {}

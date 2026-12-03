@@ -7,6 +7,8 @@ import com.medguard.entity.Doctor;
 import com.medguard.entity.Patient;
 import com.medguard.entity.Role;
 import com.medguard.entity.User;
+import com.medguard.enums.AccountStatus;
+import com.medguard.exception.AccountNotActiveException;
 import com.medguard.exception.AlreadyExistsException;
 import com.medguard.exception.InvalidCredentialsException;
 import com.medguard.exception.InvalidRoleException;
@@ -90,6 +92,8 @@ public class AuthServiceImpl implements AuthService {
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(registerRequestDto.password()));
         user.setRoles(Set.of(role));
+        // YENİ: doktor hesapları admin onayına kadar PENDING başlar; hastalar hemen ACTIVE
+        user.setStatus("DOCTOR".equals(requestedRole) ? AccountStatus.PENDING : AccountStatus.ACTIVE);
         userRepository.save(user);
 
         // 5) Role göre profili oluştur ve kullanıcıya bağla
@@ -110,9 +114,14 @@ public class AuthServiceImpl implements AuthService {
             doctorRepository.save(doctor);
         }
 
+        // YENİ: onay bekleyen hesaba token verilmez, frontend "onay bekleniyor" mesajı gösterir
+        if (user.getStatus() == AccountStatus.PENDING) {
+            return new AuthResponseDto(user.getEmail(), role.getAuthority(), null, AccountStatus.PENDING.name());
+        }
+
         String token = jwtService.generateToken(user);
 
-        return new AuthResponseDto(user.getEmail(), role.getAuthority(), token);
+        return new AuthResponseDto(user.getEmail(), role.getAuthority(), token, AccountStatus.ACTIVE.name());
     }
 
     @Override
@@ -137,6 +146,15 @@ public class AuthServiceImpl implements AuthService {
             throw new InvalidCredentialsException();
         }
 
+        // YENİ: şifre doğru ama hesap aktif değilse giriş yok (403).
+        // Bu kontrol şifre kontrolünden SONRA: hesabın durumunu sadece şifreyi bilen öğrenebilir.
+        if (user.getStatus() == AccountStatus.PENDING) {
+            throw new AccountNotActiveException("Your account is awaiting administrator approval.");
+        }
+        if (user.getStatus() == AccountStatus.REJECTED) {
+            throw new AccountNotActiveException("Your account application was not approved. Contact your administrator.");
+        }
+
         String token = jwtService.generateToken(user);
 
         String roleName = user.getRoles().stream()
@@ -144,7 +162,7 @@ public class AuthServiceImpl implements AuthService {
                 .map(Role::getAuthority)
                 .orElse("USER");
 
-        return new AuthResponseDto(user.getEmail(), roleName, token);
+        return new AuthResponseDto(user.getEmail(), roleName, token, AccountStatus.ACTIVE.name());
     }
 
     // "Doktor@MedGuard.com " ile "doktor@medguard.com" aynı kişi sayılsın
