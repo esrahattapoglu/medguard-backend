@@ -55,6 +55,9 @@ public class SecurityConfig {
                     auth.requestMatchers("/auth/register").permitAll();
                     auth.requestMatchers("/auth/login").permitAll();
 
+                    // YENİ: admin işlemleri (doktor onayı vb.) sadece ADMIN
+                    auth.requestMatchers("/admin/**").hasAuthority("ADMIN");
+
                     auth.requestMatchers(org.springframework.http.HttpMethod.POST, "/drugs").hasAuthority("ADMIN");
                     auth.requestMatchers(org.springframework.http.HttpMethod.PATCH, "/drugs/**").hasAuthority("ADMIN");
                     auth.requestMatchers(org.springframework.http.HttpMethod.DELETE, "/drugs/**").hasAuthority("ADMIN");
