@@ -6,6 +6,7 @@ import com.medguard.dto.request.PrescriptionRequestDto;
 import com.medguard.dto.response.InteractionWarningDto;
 import com.medguard.dto.response.PrescriptionResponseDto;
 import com.medguard.entity.*;
+import com.medguard.enums.SeverityLevel;
 import com.medguard.exception.MedGuardException;
 import com.medguard.exception.NotFoundException;
 import com.medguard.exception.UnauthorizedException;
@@ -78,6 +79,15 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         }
 
         List<InteractionWarningDto> warnings = interactionCheckService.checkAll(drugs, patient);
+
+        // YENİ: ciddi (MAJOR) etkileşim varsa gerekçe zorunlu.
+        // Ekran zaten engelliyor; bu kontrol ekranı atlayıp doğrudan gelen istekleri de durdurur.
+        boolean hasMajor = warnings.stream()
+                .anyMatch(w -> w.severity() == SeverityLevel.MAJOR);
+        if (hasMajor && (dto.overrideReason() == null || dto.overrideReason().isBlank())) {
+            throw new MedGuardException(
+                    "An override reason is required for major interactions.", HttpStatus.BAD_REQUEST);
+        }
 
         Prescription prescription = new Prescription();
         prescription.setPatient(patient);
