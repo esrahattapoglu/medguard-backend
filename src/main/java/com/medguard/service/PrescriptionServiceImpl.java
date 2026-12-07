@@ -6,13 +6,16 @@ import com.medguard.dto.request.PrescriptionRequestDto;
 import com.medguard.dto.response.InteractionWarningDto;
 import com.medguard.dto.response.PrescriptionResponseDto;
 import com.medguard.entity.*;
+import com.medguard.exception.MedGuardException;
 import com.medguard.exception.NotFoundException;
 import com.medguard.exception.UnauthorizedException;
 import com.medguard.repository.*;
+import com.medguard.security.AccessGuard;
 import com.medguard.util.mapper.PrescriptionMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +50,10 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     @Autowired
     private PrescriptionMapper prescriptionMapper;
 
+    // YENİ: "bu kayıt senin mi?" kontrolü
+    @Autowired
+    private AccessGuard accessGuard;
+
     @Override
     public PrescriptionResponseDto create(PrescriptionRequestDto dto) {
 
@@ -54,9 +61,13 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                 .findById(dto.patientId())
                 .orElseThrow(() -> new NotFoundException("Patient not found, id: " + dto.patientId()));
 
-        Doctor doctor = doctorRepository
+        // DEĞİŞTİ: doktor artık istekten değil, giriş yapan kişiden alınıyor.
+        // Böylece bir doktor başka bir doktor adına reçete yazamaz. (Admin istekteki doktoru kullanır.)
+        Doctor doctor = accessGuard.isAdmin()
+                ? doctorRepository
                 .findById(dto.doctorId())
-                .orElseThrow(() -> new NotFoundException("Doctor not found, id: " + dto.doctorId()));
+                .orElseThrow(() -> new NotFoundException("Doctor not found, id: " + dto.doctorId()))
+                : accessGuard.currentDoctor();
 
         List<Drug> drugs = new ArrayList<>();
         for (PrescriptionItemRequestDto itemDto : dto.items()) {
@@ -111,11 +122,13 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         Prescription prescription = prescriptionRepository
                 .findById(id)
                 .orElseThrow(() -> new NotFoundException("Prescription not found, id: " + id));
+        accessGuard.checkPatientAccess(prescription.getPatient().getId()); // YENİ
         return prescriptionMapper.toResponseDto(prescription, new ArrayList<>());
     }
 
     @Override
     public List<PrescriptionResponseDto> findByPatientId(Long patientId) {
+        accessGuard.checkPatientAccess(patientId); // YENİ
         return prescriptionRepository
                 .findByPatientId(patientId)
                 .stream()
@@ -125,6 +138,10 @@ public class PrescriptionServiceImpl implements PrescriptionService {
 
     @Override
     public List<PrescriptionResponseDto> findByDoctorId(Long doctorId) {
+        // YENİ: doktor sadece kendi reçete listesini görebilir
+        if (!accessGuard.isAdmin() && !accessGuard.currentDoctor().getId().equals(doctorId)) {
+            throw new MedGuardException("You can only view your own prescriptions.", HttpStatus.FORBIDDEN);
+        }
         return prescriptionRepository
                 .findByDoctorId(doctorId)
                 .stream()

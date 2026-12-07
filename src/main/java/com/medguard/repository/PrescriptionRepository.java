@@ -24,4 +24,7 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, Long
 
     @Query("SELECT p FROM Prescription p WHERE p.patient.user.email = :email")
     List<Prescription> findByPatientEmail(@Param("email") String email);
+
+    // YENİ: bu doktor bu hastaya hiç reçete yazmış mı? (doktor-hasta bağı)
+    boolean existsByPatientIdAndDoctorUserEmail(Long patientId, String email);
 }

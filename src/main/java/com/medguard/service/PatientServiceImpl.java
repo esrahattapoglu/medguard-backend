@@ -11,7 +11,9 @@ import com.medguard.exception.NotFoundException;
 import com.medguard.repository.DiseaseRepository;
 import com.medguard.repository.HerbalSupplementRepository;
 import com.medguard.repository.PatientRepository;
+import com.medguard.repository.PrescriptionRepository;
 import com.medguard.repository.UserRepository;
+import com.medguard.security.AccessGuard;
 import com.medguard.util.mapper.PatientMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
@@ -40,10 +42,21 @@ public class PatientServiceImpl implements PatientService {
     @Autowired
     private PatientMapper patientMapper;
 
+    // YENİ: doktorun kendi hastalarını bulmak için
+    @Autowired
+    private PrescriptionRepository prescriptionRepository;
+
+    // YENİ: "bu hasta senin mi?" kontrolü
+    @Autowired
+    private AccessGuard accessGuard;
+
     @Override
     public List<PatientResponseDto> getAll() {
-        return patientRepository
-                .findAll()
+        // DEĞİŞTİ: admin tüm hastaları görür, doktor sadece reçete yazdığı hastaları
+        List<Patient> patients = accessGuard.isAdmin()
+                ? patientRepository.findAll()
+                : prescriptionRepository.findPatientsByDoctorEmail(accessGuard.currentEmail());
+        return patients
                 .stream()
                 .map(patientMapper::toResponseDto)
                 .toList();
@@ -51,9 +64,19 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public PatientResponseDto findById(Long id) {
+        accessGuard.checkPatientAccess(id); // YENİ
         Patient patient = patientRepository
                 .findById(id)
                 .orElseThrow(() -> new NotFoundException("Patient not found, id: " + id));
+        return patientMapper.toResponseDto(patient);
+    }
+
+    // YENİ: e-postayla tek hasta bul (doktorun ilk reçeteden önce hastayı seçmesi için)
+    @Override
+    public PatientResponseDto findByEmail(String email) {
+        Patient patient = patientRepository
+                .findByUserEmailIgnoreCase(email.trim())
+                .orElseThrow(() -> new NotFoundException("No patient found with this email."));
         return patientMapper.toResponseDto(patient);
     }
 
@@ -75,6 +98,7 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public PatientResponseDto update(Long id, PatientPatchRequestDto dto) {
+        accessGuard.checkPatientAccess(id); // YENİ
 
         Patient patient = patientRepository
                 .findById(id)
@@ -95,6 +119,7 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public PatientResponseDto addDisease(Long patientId, Long diseaseId) {
+        accessGuard.checkPatientAccess(patientId); // YENİ
 
         Patient patient = patientRepository
                 .findById(patientId)
@@ -111,6 +136,7 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public PatientResponseDto removeDisease(Long patientId, Long diseaseId) {
+        accessGuard.checkPatientAccess(patientId); // YENİ
 
         Patient patient = patientRepository
                 .findById(patientId)
@@ -127,6 +153,7 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public PatientResponseDto addHerbalSupplement(Long patientId, Long herbalId) {
+        accessGuard.checkPatientAccess(patientId); // YENİ
 
         Patient patient = patientRepository
                 .findById(patientId)
@@ -143,6 +170,7 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public PatientResponseDto removeHerbalSupplement(Long patientId, Long herbalId) {
+        accessGuard.checkPatientAccess(patientId); // YENİ
 
         Patient patient = patientRepository
                 .findById(patientId)

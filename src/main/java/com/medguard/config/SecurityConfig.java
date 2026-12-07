@@ -71,8 +71,12 @@ public class SecurityConfig {
                     auth.requestMatchers(org.springframework.http.HttpMethod.GET, "/prescriptions/my").hasAnyAuthority("PATIENT", "DOCTOR", "ADMIN");
                     auth.requestMatchers("/prescriptions/**").hasAnyAuthority("ADMIN", "DOCTOR");
                     auth.requestMatchers(org.springframework.http.HttpMethod.GET, "/patients/me").hasAnyAuthority("PATIENT", "DOCTOR", "ADMIN");
+                    // YENİ: hasta silmek sadece ADMIN
+                    auth.requestMatchers(org.springframework.http.HttpMethod.DELETE, "/patients/**").hasAuthority("ADMIN");
                     auth.requestMatchers("/patients/**").hasAnyAuthority("ADMIN", "DOCTOR");
                     auth.requestMatchers("/appointments/**").hasAnyAuthority("ADMIN", "DOCTOR");
+                    // YENİ: doktor profili oluşturmak sadece ADMIN (kayıt zaten otomatik oluşturuyor)
+                    auth.requestMatchers(org.springframework.http.HttpMethod.POST, "/doctors").hasAuthority("ADMIN");
                     auth.requestMatchers("/doctors/**").hasAnyAuthority("ADMIN", "DOCTOR");
                     auth.requestMatchers("/reports/**").hasAnyAuthority("ADMIN", "DOCTOR");
 

@@ -18,4 +18,5 @@ public interface PatientService {
     PatientResponseDto addHerbalSupplement(Long patientId, Long herbalId);
     PatientResponseDto removeHerbalSupplement(Long patientId, Long herbalId);
     PatientResponseDto getMyProfile();
+    PatientResponseDto findByEmail(String email);
 }

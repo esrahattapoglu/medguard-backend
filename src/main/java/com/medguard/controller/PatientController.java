@@ -24,6 +24,12 @@ public class PatientController {
         return patientService.getMyProfile();
     }
 
+    // YENİ: doktor yeni hastasını e-postasıyla bulur (tam eşleşme, liste dönmez)
+    @GetMapping("/search")
+    public PatientResponseDto findByEmail(@RequestParam("email") String email) {
+        return patientService.findByEmail(email);
+    }
+
     @GetMapping
     public List<PatientResponseDto> getAll() {
         return patientService.getAll();
