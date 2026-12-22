@@ -16,6 +16,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
@@ -52,6 +53,11 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> {
+                    // YENİ: Spring'in kendi hata sayfası (/error) herkese açık.
+                    // Yoksa "yetkin yok" (403) cevabı bu sayfaya yönlenirken token kayboluyor
+                    // ve kullanıcı yanlışlıkla "giriş yapmamışsın" (401) alıp dışarı atılıyordu.
+                    auth.requestMatchers("/error").permitAll();
+
                     auth.requestMatchers("/auth/register").permitAll();
                     auth.requestMatchers("/auth/login").permitAll();
 
@@ -71,6 +77,9 @@ public class SecurityConfig {
                     auth.requestMatchers(org.springframework.http.HttpMethod.GET, "/prescriptions/my").hasAnyAuthority("PATIENT", "DOCTOR", "ADMIN");
                     auth.requestMatchers("/prescriptions/**").hasAnyAuthority("ADMIN", "DOCTOR");
                     auth.requestMatchers(org.springframework.http.HttpMethod.GET, "/patients/me").hasAnyAuthority("PATIENT", "DOCTOR", "ADMIN");
+                    // YENİ: hastanın kendi profilini düzenlemesi sadece PATIENT
+                    // (GET /patients/me bir üstteki kuralla giriş yapan herkese açık kalıyor)
+                    auth.requestMatchers("/patients/me/**").hasAuthority("PATIENT");
                     // YENİ: hasta silmek sadece ADMIN
                     auth.requestMatchers(org.springframework.http.HttpMethod.DELETE, "/patients/**").hasAuthority("ADMIN");
                     auth.requestMatchers("/patients/**").hasAnyAuthority("ADMIN", "DOCTOR");
@@ -97,6 +106,11 @@ public class SecurityConfig {
 
                     auth.anyRequest().authenticated();
                 })
+                // YENİ: giriş yapmamış (veya token'ı süresi dolmuş) kullanıcıya 403 yerine 401 dön.
+                // Böylece frontend "oturum bitti" diye anlayıp login sayfasına yollar.
+                // Giriş yapmış ama yetkisi olmayan kullanıcı yine 403 alır.
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(org.springframework.http.HttpStatus.UNAUTHORIZED)))
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationProvider(authenticationProvider())

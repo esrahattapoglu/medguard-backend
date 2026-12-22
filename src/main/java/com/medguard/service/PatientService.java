@@ -19,4 +19,11 @@ public interface PatientService {
     PatientResponseDto removeHerbalSupplement(Long patientId, Long herbalId);
     PatientResponseDto getMyProfile();
     PatientResponseDto findByEmail(String email);
+
+    // YENİ: hastanın kendi profili
+    PatientResponseDto updateMyProfile(PatientPatchRequestDto dto);
+    PatientResponseDto addMyDisease(Long diseaseId);
+    PatientResponseDto removeMyDisease(Long diseaseId);
+    PatientResponseDto addMyHerbal(Long herbalId);
+    PatientResponseDto removeMyHerbal(Long herbalId);
 }

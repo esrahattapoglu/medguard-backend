@@ -20,7 +20,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MedGuardException.class)
     public ResponseEntity<MedGuardErrorResponse> handleException(MedGuardException exception) {
 
-        log.error(exception.getMessage(), exception);
+        // DEĞİŞTİ: 4xx (kullanıcı kaynaklı) hatalar kısa uyarı olarak loglanır, stack trace yok.
+        // 5xx (sunucu kaynaklı) hatalar yine tam detayla loglanır.
+        if (exception.getHttpStatus().is5xxServerError()) {
+            log.error(exception.getMessage(), exception);
+        } else {
+            log.warn("{} {}", exception.getHttpStatus().value(), exception.getMessage());
+        }
 
         MedGuardErrorResponse errorResponse = new MedGuardErrorResponse(
                 exception.getMessage(),
@@ -35,14 +41,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<MedGuardErrorResponse> handleException(MethodArgumentNotValidException exception) {
 
-        log.error(exception.getMessage(), exception);
-
         String message = exception.getBindingResult()
                 .getFieldErrors()
                 .stream()
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .findFirst()
                 .orElse("Validation failed");
+
+        log.warn("400 {}", message); // DEĞİŞTİ: stack trace yerine kısa uyarı
 
         MedGuardErrorResponse errorResponse = new MedGuardErrorResponse(
                 message,
@@ -57,13 +63,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<MedGuardErrorResponse> handleException(ConstraintViolationException exception) {
 
-        log.error(exception.getMessage(), exception);
-
         String message = exception.getConstraintViolations()
                 .stream()
                 .map(violation -> violation.getPropertyPath() + ": " + violation.getMessage())
                 .findFirst()
                 .orElse("Constraint violation");
+
+        log.warn("400 {}", message); // DEĞİŞTİ: stack trace yerine kısa uyarı
 
         MedGuardErrorResponse errorResponse = new MedGuardErrorResponse(
                 message,
@@ -78,7 +84,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<MedGuardErrorResponse> handleException(MethodArgumentTypeMismatchException exception) {
 
-        log.error(exception.getMessage(), exception);
+        log.warn("400 Invalid parameter type: {}", exception.getName()); // DEĞİŞTİ: stack trace yerine kısa uyarı
 
         MedGuardErrorResponse errorResponse = new MedGuardErrorResponse(
                 "Invalid parameter type: " + exception.getName(),
@@ -93,10 +99,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<MedGuardErrorResponse> handle(Exception exception) {
 
+        // Tam detay sadece sunucu loguna gider
         log.error(exception.getMessage(), exception);
 
+        // DEĞİŞTİ: kullanıcıya Java'nın iç mesajı yerine genel bir mesaj
         MedGuardErrorResponse errorResponse = new MedGuardErrorResponse(
-                exception.getMessage(),
+                "Something went wrong. Please try again later.",
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),
                 System.currentTimeMillis(),
                 LocalDateTime.now()

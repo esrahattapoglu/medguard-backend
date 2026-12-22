@@ -28,5 +28,13 @@ public record PatientResponseDto(
         Set<String> diseases,
 
         @JsonProperty("herbal_supplements")
-        Set<String> herbalSupplements
+        Set<String> herbalSupplements,
+
+        // YENİ: aynı listeler, ama numarasıyla birlikte (silme işlemi için).
+        // Eski "diseases" ve "herbal_supplements" alanları duruyor, mevcut ekranlar bozulmasın.
+        @JsonProperty("disease_items")
+        Set<IdNameDto> diseaseItems,
+
+        @JsonProperty("herbal_items")
+        Set<IdNameDto> herbalItems
 ) {}

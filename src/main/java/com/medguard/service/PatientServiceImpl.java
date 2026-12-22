@@ -197,4 +197,68 @@ public class PatientServiceImpl implements PatientService {
         return patientMapper.toResponseDto(patient);
     }
 
+    // ---------- YENİ: hastanın kendi profili ----------
+    // Hasta sadece kendi kaydını değiştirebilir; hangi hasta olduğu token'dan bulunur,
+    // istekte hasta numarası yok. Bu yüzden başkasının kaydına dokunamaz.
+
+    private Patient currentPatient() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        User currentUser = (User) authentication.getPrincipal();
+        return patientRepository
+                .findByUserId(currentUser.getId())
+                .orElseThrow(() -> new NotFoundException("Patient profile not found for current user"));
+    }
+
+    @Override
+    public PatientResponseDto updateMyProfile(PatientPatchRequestDto dto) {
+        Patient patient = currentPatient();
+        patientMapper.updateEntity(patient, dto);
+        patientRepository.save(patient);
+        return patientMapper.toResponseDto(patient);
+    }
+
+    @Override
+    public PatientResponseDto addMyDisease(Long diseaseId) {
+        Patient patient = currentPatient();
+        Disease disease = diseaseRepository
+                .findById(diseaseId)
+                .orElseThrow(() -> new NotFoundException("Disease not found, id: " + diseaseId));
+        patient.addDisease(disease);
+        patientRepository.save(patient);
+        return patientMapper.toResponseDto(patient);
+    }
+
+    @Override
+    public PatientResponseDto removeMyDisease(Long diseaseId) {
+        Patient patient = currentPatient();
+        Disease disease = diseaseRepository
+                .findById(diseaseId)
+                .orElseThrow(() -> new NotFoundException("Disease not found, id: " + diseaseId));
+        patient.removeDisease(disease);
+        patientRepository.save(patient);
+        return patientMapper.toResponseDto(patient);
+    }
+
+    @Override
+    public PatientResponseDto addMyHerbal(Long herbalId) {
+        Patient patient = currentPatient();
+        HerbalSupplement herbal = herbalSupplementRepository
+                .findById(herbalId)
+                .orElseThrow(() -> new NotFoundException("Herbal supplement not found, id: " + herbalId));
+        patient.addHerbalSupplement(herbal);
+        patientRepository.save(patient);
+        return patientMapper.toResponseDto(patient);
+    }
+
+    @Override
+    public PatientResponseDto removeMyHerbal(Long herbalId) {
+        Patient patient = currentPatient();
+        HerbalSupplement herbal = herbalSupplementRepository
+                .findById(herbalId)
+                .orElseThrow(() -> new NotFoundException("Herbal supplement not found, id: " + herbalId));
+        patient.removeHerbalSupplement(herbal);
+        patientRepository.save(patient);
+        return patientMapper.toResponseDto(patient);
+    }
+
 }

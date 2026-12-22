@@ -2,6 +2,7 @@ package com.medguard.util.mapper;
 
 import com.medguard.dto.request.PatientPatchRequestDto;
 import com.medguard.dto.request.PatientRequestDto;
+import com.medguard.dto.response.IdNameDto;
 import com.medguard.dto.response.PatientResponseDto;
 import com.medguard.entity.Patient;
 import org.springframework.stereotype.Component;
@@ -26,6 +27,13 @@ public class PatientMapper {
                         .collect(Collectors.toSet()),
                 patient.getHerbalSupplements().stream()
                         .map(h -> h.getName())
+                        .collect(Collectors.toSet()),
+                // YENİ: numaralı listeler
+                patient.getDiseases().stream()
+                        .map(d -> new IdNameDto(d.getId(), d.getName()))
+                        .collect(Collectors.toSet()),
+                patient.getHerbalSupplements().stream()
+                        .map(h -> new IdNameDto(h.getId(), h.getName()))
                         .collect(Collectors.toSet())
         );
     }

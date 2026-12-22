@@ -12,6 +12,7 @@ import com.medguard.exception.AccountNotActiveException;
 import com.medguard.exception.AlreadyExistsException;
 import com.medguard.exception.InvalidCredentialsException;
 import com.medguard.exception.InvalidRoleException;
+import com.medguard.exception.MedGuardException;
 import com.medguard.exception.NotFoundException;
 import com.medguard.repository.DoctorRepository;
 import com.medguard.repository.PatientRepository;
@@ -20,6 +21,7 @@ import com.medguard.repository.UserRepository;
 import com.medguard.security.JwtService;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -155,12 +157,16 @@ public class AuthServiceImpl implements AuthService {
             throw new AccountNotActiveException("Your account application was not approved. Contact your administrator.");
         }
 
-        String token = jwtService.generateToken(user);
-
+        // DEĞİŞTİ: rolü olmayan hesaba uydurma "USER" rolü verilmiyor; açık bir hata dönüyor.
+        // Rol, token üretilmeden ÖNCE kontrol ediliyor: rolsüz hesaba token da verilmez.
         String roleName = user.getRoles().stream()
                 .findFirst()
                 .map(Role::getAuthority)
-                .orElse("USER");
+                .orElseThrow(() -> new MedGuardException(
+                        "Your account has no role assigned. Contact your administrator.",
+                        HttpStatus.FORBIDDEN));
+
+        String token = jwtService.generateToken(user);
 
         return new AuthResponseDto(user.getEmail(), roleName, token, AccountStatus.ACTIVE.name());
     }

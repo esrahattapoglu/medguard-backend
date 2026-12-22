@@ -24,6 +24,34 @@ public class PatientController {
         return patientService.getMyProfile();
     }
 
+    // YENİ: hasta kendi profilini günceller (doğum tarihi, kilo, cinsiyet, telefon)
+    @PatchMapping("/me")
+    public PatientResponseDto updateMyProfile(@Validated @RequestBody PatientPatchRequestDto dto) {
+        return patientService.updateMyProfile(dto);
+    }
+
+    // YENİ: hasta kendi hastalıklarını ekler / çıkarır
+    @PatchMapping("/me/diseases/{diseaseId}")
+    public PatientResponseDto addMyDisease(@Positive @PathVariable("diseaseId") Long diseaseId) {
+        return patientService.addMyDisease(diseaseId);
+    }
+
+    @DeleteMapping("/me/diseases/{diseaseId}")
+    public PatientResponseDto removeMyDisease(@Positive @PathVariable("diseaseId") Long diseaseId) {
+        return patientService.removeMyDisease(diseaseId);
+    }
+
+    // YENİ: hasta kullandığı bitkisel takviyeleri ekler / çıkarır
+    @PatchMapping("/me/herbals/{herbalId}")
+    public PatientResponseDto addMyHerbal(@Positive @PathVariable("herbalId") Long herbalId) {
+        return patientService.addMyHerbal(herbalId);
+    }
+
+    @DeleteMapping("/me/herbals/{herbalId}")
+    public PatientResponseDto removeMyHerbal(@Positive @PathVariable("herbalId") Long herbalId) {
+        return patientService.removeMyHerbal(herbalId);
+    }
+
     // YENİ: doktor yeni hastasını e-postasıyla bulur (tam eşleşme, liste dönmez)
     @GetMapping("/search")
     public PatientResponseDto findByEmail(@RequestParam("email") String email) {
