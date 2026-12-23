@@ -13,9 +13,16 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, Long
     List<Prescription> findByPatientId(Long patientId);
     List<Prescription> findByDoctorId(Long doctorId);
 
+    // DEĞİŞTİ: sadece AKTİF reçetelerdeki ilaçlar.
+    // İptal edilenler ve süresi dolanlar artık "hâlâ kullanıyor" sayılmıyor.
+    // (status boşsa eski kayıttır, aktif sayılır)
     @Query("""
         SELECT DISTINCT pi.drug FROM PrescriptionItem pi
         WHERE pi.prescription.patient.id = :patientId
+          AND (pi.prescription.status IS NULL
+               OR pi.prescription.status = com.medguard.enums.PrescriptionStatus.ACTIVE)
+          AND (pi.prescription.endDate IS NULL
+               OR pi.prescription.endDate >= CURRENT_DATE)
     """)
     List<com.medguard.entity.Drug> findActiveDrugsByPatientId(@Param("patientId") Long patientId);
 

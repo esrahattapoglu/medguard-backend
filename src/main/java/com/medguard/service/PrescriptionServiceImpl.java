@@ -6,6 +6,7 @@ import com.medguard.dto.request.PrescriptionRequestDto;
 import com.medguard.dto.response.InteractionWarningDto;
 import com.medguard.dto.response.PrescriptionResponseDto;
 import com.medguard.entity.*;
+import com.medguard.enums.PrescriptionStatus;
 import com.medguard.enums.SeverityLevel;
 import com.medguard.exception.MedGuardException;
 import com.medguard.exception.NotFoundException;
@@ -20,6 +21,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -96,6 +98,13 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         prescription.setNotes(dto.notes());
         prescription.setOverrideReason(dto.overrideReason());
 
+        // YENİ: yeni reçete aktif başlar; süre verildiyse son günü hesaplanır
+        // (7 gün = bugün dahil 7 gün, yani son gün bugün + 6)
+        prescription.setStatus(PrescriptionStatus.ACTIVE);
+        if (dto.durationDays() != null) {
+            prescription.setEndDate(LocalDate.now().plusDays(dto.durationDays() - 1));
+        }
+
         prescriptionRepository.save(prescription);
 
         for (int i = 0; i < drugs.size(); i++) {
@@ -159,8 +168,10 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                 .toList();
     }
 
+    // DEĞİŞTİ: reçete artık SİLİNMİYOR, İPTAL ediliyor.
+    // Kayıt veritabanında kalır; kim, ne zaman ve neden iptal ettiği saklanır.
     @Override
-    public void deleteById(Long id, String email) {
+    public PrescriptionResponseDto cancel(Long id, String email, String reason) {
 
         Prescription prescription = prescriptionRepository
                 .findById(id)
@@ -170,13 +181,28 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                 ? prescription.getDoctor().getUser().getEmail()
                 : null;
 
-        if (prescriptionDoctorEmail == null || !prescriptionDoctorEmail.equals(email)) {
-            throw new UnauthorizedException("You are not authorized to delete this prescription");
+        // Sadece reçeteyi yazan doktor (veya admin) iptal edebilir
+        if (!accessGuard.isAdmin()
+                && (prescriptionDoctorEmail == null || !prescriptionDoctorEmail.equals(email))) {
+            throw new MedGuardException(
+                    "You can only cancel your own prescriptions.", HttpStatus.FORBIDDEN);
         }
 
-        prescriptionRepository.deleteById(id);
+        // Zaten iptal edilmiş reçete tekrar iptal edilemez
+        if (prescription.getEffectiveStatus() == PrescriptionStatus.CANCELLED) {
+            throw new MedGuardException(
+                    "This prescription is already cancelled.", HttpStatus.CONFLICT);
+        }
 
-        log.info("Prescription deleted: id={}, by={}", id, email);
+        prescription.setStatus(PrescriptionStatus.CANCELLED);
+        prescription.setCancelledAt(LocalDateTime.now());
+        prescription.setCancelledBy(email);
+        prescription.setCancelReason(reason.trim());
+        prescriptionRepository.save(prescription);
+
+        log.info("Prescription cancelled: id={}, by={}", id, email);
+
+        return prescriptionMapper.toResponseDto(prescription, new ArrayList<>());
     }
 
     @Override

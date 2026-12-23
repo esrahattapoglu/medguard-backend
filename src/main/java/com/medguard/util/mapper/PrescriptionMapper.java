@@ -31,7 +31,13 @@ public class PrescriptionMapper {
                                 item.getInstructions()
                         ))
                         .collect(Collectors.toList()),
-                warnings
+                warnings,
+                // YENİ: bugünkü gerçek durum + süre + iptal bilgileri
+                prescription.getEffectiveStatus(),
+                prescription.getEndDate(),
+                prescription.getCancelledAt(),
+                prescription.getCancelledBy(),
+                prescription.getCancelReason()
         );
     }
 }

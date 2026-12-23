@@ -13,7 +13,8 @@ public interface PrescriptionService {
     PrescriptionResponseDto findById(Long id);
     List<PrescriptionResponseDto> findByPatientId(Long patientId);
     List<PrescriptionResponseDto> findByDoctorId(Long doctorId);
-    void deleteById(Long id, String email);
+    // DEĞİŞTİ: silme yerine iptal (gerekçeyle)
+    PrescriptionResponseDto cancel(Long id, String email, String reason);
     List<InteractionWarningDto> check(PrescriptionCheckRequestDto dto);
     List<PrescriptionResponseDto> getMyPrescriptions(String email);
 }

@@ -1,5 +1,6 @@
 package com.medguard.controller;
 
+import com.medguard.dto.request.PrescriptionCancelRequestDto;
 import com.medguard.dto.request.PrescriptionCheckRequestDto;
 import com.medguard.dto.request.PrescriptionRequestDto;
 import com.medguard.dto.response.InteractionWarningDto;
@@ -45,11 +46,13 @@ public class PrescriptionController {
         return prescriptionService.findByDoctorId(doctorId);
     }
 
-    @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteById(@Positive @PathVariable("id") Long id,
-                           @AuthenticationPrincipal UserDetails userDetails) {
-        prescriptionService.deleteById(id, userDetails.getUsername());
+    // DEĞİŞTİ: "DELETE /prescriptions/{id}" (kalıcı silme) kaldırıldı.
+    // Yerine iptal geldi: PATCH /prescriptions/{id}/cancel  { "reason": "..." }
+    @PatchMapping("/{id}/cancel")
+    public PrescriptionResponseDto cancel(@Positive @PathVariable("id") Long id,
+                                          @Validated @RequestBody PrescriptionCancelRequestDto dto,
+                                          @AuthenticationPrincipal UserDetails userDetails) {
+        return prescriptionService.cancel(id, userDetails.getUsername(), dto.reason());
     }
 
     @PostMapping("/check")
